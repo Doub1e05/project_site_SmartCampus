@@ -1,3 +1,7 @@
 /data/
 node_modules/
 .DS_Store
+
+/dist/
+/smartcampus.tar.gz
+/smartcampus.tar.gz.sha256
