@@ -17,9 +17,9 @@ let lastFocus;
 const delivered = new Set();
 
 function route() {
-  const [page, id] = window.location.hash.slice(1).split('/');
+  const [page, id, context] = window.location.hash.slice(1).split('/');
   try {
-    return { page: page || 'home', id: id && decodeURIComponent(id) };
+    return { page: page || 'home', id: id && decodeURIComponent(id), context: page === 'map' && context ? decodeURIComponent(context) : undefined };
   } catch {
     return { page: 'home' };
   }
@@ -88,7 +88,7 @@ function render() {
     return;
   }
   clearTimeout(passTimer);
-  const { page, id } = route();
+  const { page, id, context } = route();
   const data = state.data;
   const actions = {
     home: () => homeView(data, state),
@@ -96,7 +96,7 @@ function render() {
     grades: () => state.offline
       ? gradesView(null, 'Оценки доступны при подключении к сети')
       : gradesView(state.grades, state.viewError),
-    map: () => mapView(data, state, id),
+    map: () => mapView(data, state, id, context),
     pass: () => passView(data, state),
     booking: () => bookingView(data, state),
     events: () => eventsView(data, id),
@@ -277,7 +277,10 @@ const commands = {
   },
   'map-route'() {
     state.routeMap = !state.routeMap;
-    if (state.routeMap) track({ action: 'route', building: route().id ?? state.data.buildings[0]?.id });
+    if (state.routeMap) {
+      const { id, context } = route();
+      track({ action: 'route', building: id ?? state.data.buildings[0]?.id, lesson: context });
+    }
   },
   async 'analytics-mode'(item) {
     state.analyticsMode = item.dataset.value;
@@ -443,7 +446,9 @@ document.addEventListener('input', event => {
   if (id === 'map-search') {
     const target = document.querySelector('#map-results');
     target.hidden = !value.trim();
-    target.innerHTML = matchBuildings(state.data, value).map(item => `<a class="search-result" href="${url('map', item.id)}">${icon('pin')}${esc(item.name)} · ${esc(item.code)}</a>`).join('') || '<p class="muted">Совпадений нет.</p>';
+    const lesson = route().context;
+    const context = lesson ? '/' + encodeURIComponent(lesson) : '';
+    target.innerHTML = matchBuildings(state.data, value).map(item => `<a class="search-result" href="${url('map', item.id) + context}">${icon('pin')}${esc(item.name)} · ${esc(item.code)}</a>`).join('') || '<p class="muted">Совпадений нет.</p>';
   }
 });
 document.addEventListener('change', event => {

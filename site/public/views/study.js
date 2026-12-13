@@ -102,15 +102,19 @@ export function homeView(data, state) {
 }
 
 function lessonDetail(data, item) {
+  const prominent = item.change && data.experiment?.routeCta === 'B';
+  const mapUrl = url('map', item.buildingId) + (item.change ? '/' + encodeURIComponent(item.id) : '');
+  const mapAction = link('Открыть корпус на карте', mapUrl, 'primary', 'map');
   return `<section class="card detail-card">
     <div class="detail-title">${tileIcon(item.change ? 'switch' : 'book', item.change ? 'peach' : 'lilac')}<div><span class="muted">${esc(item.kind)} · ${esc(item.group)}</span><h2>${esc(item.title)}</h2></div>${item.change ? capsule('Аудитория изменена', 'amber') : ''}</div>
     <div class="metadata"><span>${icon('calendar')}${esc(formatDay(item.date))}</span><span>${icon('clock')}${esc(item.start)}–${esc(item.end)}</span><span>${icon('user')}${esc(item.teacher)}</span></div>
+    ${prominent ? `<div class="actions experiment-cta">${mapAction}</div>` : ''}
     ${item.change
       ? `<div class="compare"><div class="place old"><small>Было</small><strong>${esc(location(data, item.change.before))}</strong><span>${esc(building(data, item.change.before.buildingId)?.name)}</span></div>
         <div class="place new"><small>Стало</small><strong>${esc(location(data, item))}</strong><span>${esc(building(data, item.buildingId)?.name)}</span></div></div>
         <p class="muted">Изменено ${stamp(item.change.at)} · ${esc(item.change.source)}</p>`
       : `<p class="place new">${icon('pin')} <strong>${esc(location(data, item))}</strong></p>`}
-    <div class="actions">${link('Открыть корпус на карте', url('map', item.buildingId), 'primary', 'map')}${link('Сообщить об ошибке', url('help', item.id), 'quiet', 'help')}</div>
+    <div class="actions">${prominent ? '' : mapAction}${link('Сообщить об ошибке', url('help', item.id), 'quiet', 'help')}</div>
   </section>`;
 }
 

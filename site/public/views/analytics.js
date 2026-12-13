@@ -41,7 +41,16 @@ export function analyticsView(data) {
       <h2>${esc(funnel.title)}</h2><p class="muted fine">Уникальные участники · окно 30 минут</p>
       ${funnel.steps.map(step => `<div class="funnel-step"><span>${esc(step.label)}</span><strong>${step.users}</strong><meter min="0" max="${Math.max(1, funnel.steps[0].users)}" value="${step.users}" aria-label="${esc(step.label)}"></meter></div>`).join('')}
       <p class="fine">Итоговая конверсия · <strong>${measure(funnel.conversion, percent)}</strong></p>
-    </section>`).join('')}</div>`;
+    </section>`).join('')}</div>
+    ${section('A/B · Кнопка маршрута')}
+    <section class="card detail-card">
+      <p class="muted fine">Уникальные студенты. Конверсия считается по показам с завершённым окном 24 часа.</p>
+      <div class="experiment-groups">${data.experiment.groups.map(group => `<div>
+        <h3>Вариант ${group.variant}</h3>
+        <p><strong>${measure(group.rate, percent)}</strong> · ${group.converted} из ${group.eligible}</p>
+        <small>Показов · ${group.exposed}. Ошибочный корпус · ${group.wrongBuilding}.</small>
+      </div>`).join('')}</div>
+    </section>`;
 }
 
 export function feedbackForm() {

@@ -44,7 +44,7 @@ test('SC01–SC06 · уведомление ведёт к конкретной �
   assert.match(home, /Аудитория изменена/);
   const schedule = scheduleView(data, {}, moved.id);
   assert.match(schedule, /Было[\s\S]*204[\s\S]*Стало[\s\S]*306/);
-  assert.match(schedule, /href="#map\/b"/);
+  assert.match(schedule, /href="#map\/b\/algorithms-transfer"/);
   assert.match(mapView(data, { routeMap: true }, 'b'), /Около 5 мин пешком/);
   assert.match(mapView(data, {}, 'missing'), /Корпус отсутствует на схеме/);
   assert.match(scheduleView(data, { offline: true }), /Сохранено [\s\S]*Уточните аудиторию/);

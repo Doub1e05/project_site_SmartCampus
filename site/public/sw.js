@@ -1,4 +1,4 @@
-const CACHE = 'smartcampus-glass-analytics-1';
+const CACHE = 'smartcampus-glass-analytics-2';
 const shell = [
   '/', '/style.css', '/app.js', '/app.webmanifest', '/assets/mark.svg', '/assets/glass-campus.webp',
   '/lib/ui.js', '/lib/client.js', '/lib/qr.js',

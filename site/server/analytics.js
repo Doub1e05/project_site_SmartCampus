@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { demoAnalytics } from './analytics-demo.js';
+import { summarizeRouteExperiment } from './route-experiment.js';
 
 const dayMs = 86400000;
 export const utcDay = value => new Date(Math.floor(value / dayMs) * dayMs).toISOString().slice(0, 10);
@@ -135,7 +136,8 @@ export function createAnalytics(store, { now = Date.now, enabled = process.env.S
           .map(row => ({ ...row, details: JSON.parse(row.details) })),
         acquisitionSpend: null,
       };
-      return { mode, enabled, ...measureAnalytics(source.events, current, source.acquisitionSpend) };
+      return { mode, enabled, ...measureAnalytics(source.events, current, source.acquisitionSpend),
+        experiment: summarizeRouteExperiment(source.events, current) };
     },
   };
 }

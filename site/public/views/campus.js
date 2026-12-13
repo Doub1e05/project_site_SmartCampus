@@ -1,6 +1,10 @@
 import { addDays, building, button, capsule, empty, esc, formatDay, heading, icon, link, location, money, section, stamp, tileIcon, url } from '../lib/ui.js';
 
-function campusDiagram(data, selected, route) {
+function campusLink(id, lesson) {
+  return url('map', id) + (lesson ? '/' + encodeURIComponent(lesson) : '');
+}
+
+function campusDiagram(data, selected, route, lesson) {
   const routePaths = {
     a: 'M41 62 47 59 34 31 22 27', b: 'M41 62 68 47 75 54',
     c: 'M41 62 52 56 65 83', d: 'M41 62 47 59 33 31 71 15',
@@ -15,11 +19,11 @@ function campusDiagram(data, selected, route) {
       <circle cx="41" cy="62" r="1.4" fill="#7967c8" stroke="#fff" stroke-width=".85"/>
     </svg>
     <span class="map-entry">Главный вход</span>
-    ${data.buildings.map(item => `<a href="${url('map', item.id)}" style="--x:${item.x}%;--y:${item.y}%" class="map-pin ${selected?.id === item.id ? 'active' : ''}" aria-label="${esc(item.name)}" ${selected?.id === item.id ? 'aria-current="true"' : ''}>${icon('building')}<span>Корпус ${esc(item.code)}</span></a>`).join('')}
+    ${data.buildings.map(item => `<a href="${campusLink(item.id, lesson)}" style="--x:${item.x}%;--y:${item.y}%" class="map-pin ${selected?.id === item.id ? 'active' : ''}" aria-label="${esc(item.name)}" ${selected?.id === item.id ? 'aria-current="true"' : ''}>${icon('building')}<span>Корпус ${esc(item.code)}</span></a>`).join('')}
   </div>`;
 }
 
-export function mapView(data, state, id) {
+export function mapView(data, state, id, lesson) {
   const selected = id ? building(data, id) : data.buildings[0];
   const next = data.schedule.lessons.find(item => item.buildingId === selected?.id);
   return `${heading('Карта кампуса', 'Найди нужный корпус, аудиторию или маршрут.')}
@@ -28,7 +32,7 @@ export function mapView(data, state, id) {
       <h2>Места в кампусе</h2>
       <label class="field">Поиск аудитории или корпуса<input id="map-search" type="search" placeholder="Например, 306" autocomplete="off"></label>
       <div id="map-results" class="search-results" hidden></div>
-      <div class="building-links">${data.buildings.map(item => `<a class="${selected?.id === item.id ? 'active' : ''}" href="${url('map', item.id)}">${tileIcon('building')}<span><strong>Корпус ${esc(item.code)}</strong><small>${esc(item.name)}</small></span>${icon('chevronRight', 'row-chevron')}</a>`).join('')}</div>
+      <div class="building-links">${data.buildings.map(item => `<a class="${selected?.id === item.id ? 'active' : ''}" href="${campusLink(item.id, lesson)}">${tileIcon('building')}<span><strong>Корпус ${esc(item.code)}</strong><small>${esc(item.name)}</small></span>${icon('chevronRight', 'row-chevron')}</a>`).join('')}</div>
       ${selected ? `<div class="map-building"><h2>${esc(selected.name)}</h2>
       <div class="metadata stacked"><span>${icon('pin')}${esc(selected.address)}</span><span>${icon('clock')}${esc(selected.hours)}</span></div>
       ${next ? `<div class="banner pale">${icon('calendar')}<div><strong>Ближайшее ваше занятие</strong><p>${esc(next.title)} · ${esc(next.start)}, ауд. ${esc(next.room)}</p></div></div>` : ''}
@@ -36,7 +40,7 @@ export function mapView(data, state, id) {
       ${state.routeMap ? `<p class="route-info"><strong>Около ${selected.minutes} мин пешком.</strong> ${esc(selected.route)}</p>` : ''}</div>`
       : empty('map', 'Корпус отсутствует на схеме', data.schedule.lessons.find(item => item.buildingId === id) ? location(data, data.schedule.lessons.find(item => item.buildingId === id)) : `Корпус ${id}. Уточните адрес в учебной части.`)}
     </aside>
-    <section class="map-panel" aria-label="Схема кампуса">${campusDiagram(data, selected, state.routeMap)}</section></div>`;
+    <section class="map-panel" aria-label="Схема кампуса">${campusDiagram(data, selected, state.routeMap, lesson)}</section></div>`;
 }
 
 export function matchBuildings(data, search) {
