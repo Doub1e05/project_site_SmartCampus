@@ -1,0 +1,10 @@
+{
+  "name": "SmartCampus",
+  "short_name": "SmartCampus",
+  "lang": "ru",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#eeedf7",
+  "theme_color": "#eeedf7",
+  "icons": [{"src":"/assets/mark.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]
+}
