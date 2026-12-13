@@ -482,3 +482,8 @@ dialog .actions { margin-top: 10px; }
   .daily-chart { gap: 2px; }
   .day-column meter { width: 12px; }
 }
+.experiment-cta { padding: 8px; border-radius: 12px; background: #e9e0f588; }
+.experiment-groups { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+.experiment-groups div { padding: 13px; flex: 1 1 180px; background: #ede6f5; border-radius: 10px; }
+.experiment-groups p { margin: 8px 0 4px; }
+.experiment-groups small { color: var(--muted); }

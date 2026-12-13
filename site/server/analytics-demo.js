@@ -1,3 +1,5 @@
+import { experimentEvent, experimentId } from './route-experiment.js';
+
 const dayMs = 86400000;
 
 export function demoAnalytics(now) {
@@ -22,6 +24,14 @@ export function demoAnalytics(now) {
         if (index % 16 === 0 && index % 12 !== 0) record('payment_approved', time + 180000, { amount: [80, 140, 320][index % 3] });
       }
     }
+    const variant = index % 2 ? 'B' : 'A';
+    const trial = { experiment: experimentId, variant };
+    const exposed = first + 2000;
+    record(experimentEvent.exposed, exposed, trial);
+    if ((index * 19) % 100 < (variant === 'B' ? 50 : 40)) {
+      record(experimentEvent.converted, exposed + 60000, trial);
+    }
+    if (index % 27 === 0) record(experimentEvent.wrongBuilding, exposed + 90000, trial);
     if (index % 3 === 0) {
       record('survey_response', Math.min(now - 20000, first + 2 * dayMs), {
         nps: 4 + (index / 3) % 7, csat: 2 + (index / 3) % 4, ces: 4 + (index / 3) % 4,

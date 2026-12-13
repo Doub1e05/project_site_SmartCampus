@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { addDays, buildings, campusEvents, preferences, products, slots, spaces } from './demo-source.js';
 import { createAnalytics } from './analytics.js';
+import { experimentEvent, experimentId, routeVariant } from './route-experiment.js';
 import { OneCUnavailable } from './one-c-fixtures.js';
 
 const timestamp = () => new Date().toISOString();
@@ -36,6 +37,14 @@ export function createApi(store, source, metrics, analytics = createAnalytics(st
     home: 'home_viewed', schedule: 'schedule_viewed', map: 'map_viewed', booking: 'booking_viewed',
     events: 'events_viewed', grades: 'grades_viewed', services: 'services_viewed',
   };
+  function variantFor(person) {
+    return person.role === 'student' && process.env.SMARTCAMPUS_ROUTE_EXPERIMENT !== '0'
+      ? routeVariant(analytics.actorId(person)) : null;
+  }
+  function recordRouteExperiment(person, name) {
+    const variant = variantFor(person);
+    if (variant) analytics.record(person, name, { experiment: experimentId, variant });
+  }
   function userFor(request) {
     const raw = sessionToken(request);
     if (!raw) return null;
@@ -78,7 +87,7 @@ export function createApi(store, source, metrics, analytics = createAnalytics(st
     const announcements = announcementsFor(person);
     const events = campusEvents(schedule.today);
     return {
-      profile: profile(person), schedule: { ...schedule, lessons: pairs },
+      profile: profile(person), experiment: { routeCta: variantFor(person) }, schedule: { ...schedule, lessons: pairs },
       notifications: noticesFor(person, schedule.today, pairs, announcements),
       preferences: { ...preferences, ...JSON.parse(person.prefs) },
       buildings, announcements, events, spaces, slots, products,
@@ -129,11 +138,22 @@ export function createApi(store, source, metrics, analytics = createAnalytics(st
     if (route === 'POST /api/analytics/events') {
       if (body.action === 'view' && typeof body.page === 'string' && Object.hasOwn(viewEvents, body.page)) {
         analytics.record(person, viewEvents[body.page]);
-        if (body.page === 'schedule' && lessonsFor(source.load().lessons, person).some(lesson => lesson.id === body.id)) {
-          analytics.record(person, 'lesson_opened');
+        if (body.page === 'schedule' && typeof body.id === 'string') {
+          const lesson = lessonsFor(source.load().lessons, person).find(item => item.id === body.id);
+          if (lesson) {
+            analytics.record(person, 'lesson_opened');
+            if (lesson.change) recordRouteExperiment(person, experimentEvent.exposed);
+          }
         }
       } else if (body.action === 'route' && buildings.some(item => item.id === body.building)) {
         analytics.record(person, 'campus_route_opened');
+        if (typeof body.lesson === 'string') {
+          const origin = lessonsFor(source.load().lessons, person).find(item => item.id === body.lesson && item.change);
+          if (origin) {
+            recordRouteExperiment(person, origin.buildingId === body.building
+              ? experimentEvent.converted : experimentEvent.wrongBuilding);
+          }
+        }
       } else if (body.action === 'checkout' && products.some(item => item.id === body.product)) {
         analytics.record(person, 'checkout_started');
       } else {
