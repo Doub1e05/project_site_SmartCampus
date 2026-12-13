@@ -46,6 +46,11 @@ export function openStore(filename) {
       code TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES profiles(id),
       expires INTEGER NOT NULL, status TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS analytics_config (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS analytics_events (
+      id TEXT PRIMARY KEY, actor TEXT NOT NULL, name TEXT NOT NULL, at INTEGER NOT NULL, details TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS analytics_event_time ON analytics_events(at);
     CREATE TABLE IF NOT EXISTS audit (
       seq INTEGER PRIMARY KEY, actor TEXT NOT NULL, action TEXT NOT NULL, ref TEXT, created TEXT NOT NULL
     );

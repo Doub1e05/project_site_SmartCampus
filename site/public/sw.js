@@ -1,8 +1,8 @@
-const CACHE = 'smartcampus-glass-1';
+const CACHE = 'smartcampus-glass-analytics-2';
 const shell = [
   '/', '/style.css', '/app.js', '/app.webmanifest', '/assets/mark.svg', '/assets/glass-campus.webp',
   '/lib/ui.js', '/lib/client.js', '/lib/qr.js',
-  '/views/study.js', '/views/campus.js', '/views/account.js',
+  '/views/study.js', '/views/campus.js', '/views/account.js', '/views/analytics.js',
 ];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(shell)).then(() => self.skipWaiting()));

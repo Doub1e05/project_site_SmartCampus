@@ -465,3 +465,25 @@ dialog .actions { margin-top: 10px; }
   .compare { grid-template-columns: minmax(0, 1fr); }
   .events-grid .event-card { grid-template-columns: 6rem minmax(0, 1fr); }
 }
+
+.analytics-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.analytics-metrics, .feedback-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 9px; }
+.analytics-metrics .stat { min-width: 0; }
+.analytics-chart { margin-top: 13px; }
+.daily-chart { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; margin-top: 12px; }
+.day-column { display: grid; justify-items: center; grid-template-rows: auto 72px auto; color: var(--muted); line-height: 1.15; }
+.day-column meter { width: 18px; height: 66px; writing-mode: vertical-lr; direction: rtl; }
+.day-column small { font-size: .73rem; }
+.funnel-step { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 6px; margin: 8px 0; font-size: .9rem; }
+.funnel-step meter { grid-column: 1 / -1; width: 100%; }
+.day-column meter::-webkit-meter-optimum-value, .funnel-step meter::-webkit-meter-optimum-value { background: #856ac7; }
+.day-column meter::-moz-meter-bar, .funnel-step meter::-moz-meter-bar { background: #856ac7; }
+@media (max-width: 520px) {
+  .daily-chart { gap: 2px; }
+  .day-column meter { width: 12px; }
+}
+.experiment-cta { padding: 8px; border-radius: 12px; background: #e9e0f588; }
+.experiment-groups { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+.experiment-groups div { padding: 13px; flex: 1 1 180px; background: #ede6f5; border-radius: 10px; }
+.experiment-groups p { margin: 8px 0 4px; }
+.experiment-groups small { color: var(--muted); }

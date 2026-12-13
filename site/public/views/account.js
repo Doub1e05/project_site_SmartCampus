@@ -1,3 +1,4 @@
+import { analyticsView, feedbackForm } from './analytics.js';
 import { button, capsule, categoryName, empty, esc, heading, icon, initials, link, roleName, section, stamp, ticketName, tileIcon, url } from '../lib/ui.js';
 
 const categoryIcon = { schedule: 'calendar', grades: 'book', news: 'bell', events: 'event' };
@@ -31,6 +32,7 @@ export function profileView(data) {
       <form id="directory-form"><label class="pref-row"><span>Показывать мой профиль в каталоге</span><input type="checkbox" name="listed" class="toggle" ${person.listed ? 'checked' : ''}></label>${button('Сохранить', 'type="submit"', 'secondary')}</form>
       <label class="field compact">Поиск по имени или группе<input id="people-search" type="search" placeholder="Имя или группа"></label>
       <div id="people-results">${directoryResults(data, '')}</div></section>` : ''}
+    ${person.role !== 'admin' ? feedbackForm() : ''}
     <div class="actions">${link('Настройки уведомлений', '#notifications/settings', 'secondary', 'settings')}${button('Сменить учётную запись', 'data-action="logout"', 'quiet', 'door')}</div>`;
 }
 
@@ -61,10 +63,10 @@ export function helpView(data, id) {
 
 export const audienceName = { all: 'Весь кампус', student: 'Студенты', teacher: 'Преподаватели' };
 
-export function adminView(admin, id, status) {
+export function adminView(admin, id, status, analytics) {
   const top = heading('Управление кампусом', 'Объявления, учётные записи, поддержка и состояние сервиса.');
   const page = id ?? 'news';
-  const tabs = `<nav class="tabs" aria-label="Управление">${[['news', 'Объявления'], ['people', 'Пользователи'], ['tickets', 'Обращения'], ['one-c', '1С:Университет'], ['health', 'Состояние и журнал']].map(([key, label]) => `<a class="${page === key ? 'active' : ''}" href="${url('admin', key)}">${label}</a>`).join('')}</nav>`;
+  const tabs = `<nav class="tabs" aria-label="Управление">${[['news', 'Объявления'], ['people', 'Пользователи'], ['tickets', 'Обращения'], ['one-c', '1С:Университет'], ['analytics', 'Аналитика'], ['health', 'Состояние и журнал']].map(([key, label]) => `<a class="${page === key ? 'active' : ''}" href="${url('admin', key)}">${label}</a>`).join('')}</nav>`;
   if (!admin) return top + tabs + empty('shield', status || 'Загружаем панель…', '');
   const pages = {
     news: () => `<form id="announcement-form" class="card detail-card"><h2>Новое объявление</h2><label class="field">Заголовок<input name="title" maxlength="100" required></label><label class="field">Текст<textarea name="text" rows="5" maxlength="800" required></textarea></label><label class="field compact">Аудитория<select name="audience">${Object.entries(audienceName).map(([key, label]) => `<option value="${key}">${label}</option>`).join('')}</select></label>${button('Предпросмотр', 'type="submit"', 'primary')}</form>`,
@@ -74,6 +76,7 @@ export function adminView(admin, id, status) {
     tickets: () => `<section class="card">${admin.tickets.length ? admin.tickets.map(item => `<form class="resource-row admin-form ticket-status-form"><input type="hidden" name="id" value="${esc(item.id)}"><span><strong>${esc(item.id)} · ${esc(item.name)}</strong><small>${esc(item.body)}</small>${item.lesson ? `<small>${esc(item.lesson)} · ${esc(item.version)}</small>` : ''}</span>
       <select name="status" aria-label="Статус обращения ${esc(item.id)}">${Object.entries(ticketName).map(([key, label]) => `<option value="${key}" ${item.status === key ? 'selected' : ''}>${label}</option>`).join('')}</select>${button('Сохранить', 'type="submit"', 'secondary')}</form>`).join('') : empty('help', 'Новых обращений пока нет', '')}</section>`,
     'one-c': () => oneCPanel(admin.oneC),
+    analytics: () => analyticsView(analytics),
     health: () => `<div class="stat-grid">${[['Запросы к серверу', admin.metrics.requests], ['Ошибки сервера', admin.metrics.serverErrors], ['Время работы, сек.', admin.metrics.uptimeSeconds]].map(([label, value]) => `<div class="card stat"><small>${label}</small><strong>${value}</strong></div>`).join('')}</div>
       <p class="muted">Версия расписания · ${esc(admin.metrics.scheduleVersion)}</p>
       ${section('Журнал действий')}<section class="card">${admin.audit.map(item => `<div class="resource-row"><span><strong>${esc(item.action)}</strong><small>${esc(item.actor)} · ${stamp(item.created)}</small></span>${item.ref ? `<small>${esc(item.ref)}</small>` : ''}</div>`).join('')}</section>`,

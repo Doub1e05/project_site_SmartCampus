@@ -1,5 +1,7 @@
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { addDays, buildings, campusEvents, preferences, products, slots, spaces } from './demo-source.js';
+import { createAnalytics } from './analytics.js';
+import { experimentEvent, experimentId, routeVariant } from './route-experiment.js';
 import { OneCUnavailable } from './one-c-fixtures.js';
 
 const timestamp = () => new Date().toISOString();
@@ -30,7 +32,19 @@ function sessionCookie(value, maxAge) {
   return `${sessionName}=${value}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}`;
 }
 
-export function createApi(store, source, metrics) {
+export function createApi(store, source, metrics, analytics = createAnalytics(store)) {
+  const viewEvents = {
+    home: 'home_viewed', schedule: 'schedule_viewed', map: 'map_viewed', booking: 'booking_viewed',
+    events: 'events_viewed', grades: 'grades_viewed', services: 'services_viewed',
+  };
+  function variantFor(person) {
+    return person.role === 'student' && process.env.SMARTCAMPUS_ROUTE_EXPERIMENT !== '0'
+      ? routeVariant(analytics.actorId(person)) : null;
+  }
+  function recordRouteExperiment(person, name) {
+    const variant = variantFor(person);
+    if (variant) analytics.record(person, name, { experiment: experimentId, variant });
+  }
   function userFor(request) {
     const raw = sessionToken(request);
     if (!raw) return null;
@@ -73,7 +87,7 @@ export function createApi(store, source, metrics) {
     const announcements = announcementsFor(person);
     const events = campusEvents(schedule.today);
     return {
-      profile: profile(person), schedule: { ...schedule, lessons: pairs },
+      profile: profile(person), experiment: { routeCta: variantFor(person) }, schedule: { ...schedule, lessons: pairs },
       notifications: noticesFor(person, schedule.today, pairs, announcements),
       preferences: { ...preferences, ...JSON.parse(person.prefs) },
       buildings, announcements, events, spaces, slots, products,
@@ -99,6 +113,7 @@ export function createApi(store, source, metrics) {
       store.run('DELETE FROM sessions WHERE expires <= ?', Date.now());
       store.run('INSERT INTO sessions VALUES (?,?,?)', digest(raw), person.id, Date.now() + 8 * 3600000);
       audit(person.id, 'Вход в деморежим');
+      analytics.record(person, 'session_started');
     });
     response.setHeader('Set-Cookie', sessionCookie(raw, 8 * 3600));
     return { profile: profile(person) };
@@ -120,6 +135,38 @@ export function createApi(store, source, metrics) {
     const person = userFor(request);
     requireValue(person, 'Войдите в SmartCampus, чтобы продолжить.', 401);
     const today = source.load().today;
+    if (route === 'POST /api/analytics/events') {
+      if (body.action === 'view' && typeof body.page === 'string' && Object.hasOwn(viewEvents, body.page)) {
+        analytics.record(person, viewEvents[body.page]);
+        if (body.page === 'schedule' && typeof body.id === 'string') {
+          const lesson = lessonsFor(source.load().lessons, person).find(item => item.id === body.id);
+          if (lesson) {
+            analytics.record(person, 'lesson_opened');
+            if (lesson.change) recordRouteExperiment(person, experimentEvent.exposed);
+          }
+        }
+      } else if (body.action === 'route' && buildings.some(item => item.id === body.building)) {
+        analytics.record(person, 'campus_route_opened');
+        if (typeof body.lesson === 'string') {
+          const origin = lessonsFor(source.load().lessons, person).find(item => item.id === body.lesson && item.change);
+          if (origin) {
+            recordRouteExperiment(person, origin.buildingId === body.building
+              ? experimentEvent.converted : experimentEvent.wrongBuilding);
+          }
+        }
+      } else if (body.action === 'checkout' && products.some(item => item.id === body.product)) {
+        analytics.record(person, 'checkout_started');
+      } else {
+        throw new HttpError(400, 'Неизвестное событие аналитики.');
+      }
+      return { ok: true };
+    }
+    if (route === 'POST /api/analytics/feedback') {
+      requireValue(['student', 'teacher'].includes(person.role), 'Анкета для участников кампуса.', 403);
+      const scores = [['nps', 0, 10], ['csat', 1, 5], ['ces', 1, 7]];
+      requireValue(scores.every(([key, min, max]) => Number.isInteger(body[key]) && body[key] >= min && body[key] <= max), 'Заполните три оценки по указанным шкалам.');
+      return { recorded: analytics.feedback(person, { nps: body.nps, csat: body.csat, ces: body.ces }) };
+    }
     if (route === 'GET /api/dashboard') return current(person);
     if (route === 'POST /api/schedule/sync') {
       try {
@@ -197,7 +244,9 @@ export function createApi(store, source, metrics) {
       const id = `${person.id}-${body.key}`;
       return store.atomic(() => {
         store.run('INSERT OR IGNORE INTO payments VALUES (?,?,?,?,?,?)', id, person.id, product.id, product.price, body.outcome, timestamp());
-        return store.one(`SELECT ${paymentView} FROM payments WHERE id = ?`, id);
+        const payment = store.one(`SELECT ${paymentView} FROM payments WHERE id = ?`, id);
+        if (payment.status === 'approved') analytics.record(person, 'payment_approved', { amount: payment.price }, payment.id);
+        return payment;
       });
     }
     if (route === 'POST /api/pass') {
@@ -247,6 +296,9 @@ export function createApi(store, source, metrics) {
     }
     if (path.startsWith('/api/admin/')) {
       only(person, 'admin');
+      if (route === 'GET /api/admin/analytics/live' || route === 'GET /api/admin/analytics/demo') {
+        return analytics.summary(path.endsWith('/demo') ? 'demo' : 'live');
+      }
       if (route === 'GET /api/admin/overview') {
         return {
           people: store.all('SELECT id,name,role,blocked FROM profiles ORDER BY rowid'),
