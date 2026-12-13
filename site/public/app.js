@@ -104,7 +104,7 @@ function render() {
     notifications: () => notificationsView(data, state, id),
     profile: () => profileView(data),
     help: () => helpView(data, id),
-    admin: () => adminView(state.admin, id, state.viewError),
+    admin: () => adminView(state.admin, id, state.viewError, state.analytics),
   };
   const nav = navigation.find(([key]) => key === page);
   const forbidden = nav?.[3] && nav[3] !== data.profile.role;
@@ -132,7 +132,7 @@ function refreshPassTimer() {
 }
 async function loadView() {
   const request = ++viewLoad;
-  const { page } = route();
+  const { page, id } = route();
   const current = state.data;
   state.viewError = '';
   if (!current || state.offline) return;
@@ -145,8 +145,12 @@ async function loadView() {
     }
   } else if (page === 'admin' && current.profile.role === 'admin') {
     try {
-      const result = await api('/admin/overview');
-      if (request === viewLoad) state.admin = result;
+      const analyticsRequest = id === 'analytics' ? api('/admin/analytics/' + (state.analyticsMode ?? 'demo')) : null;
+      const [result, analytics] = await Promise.all([api('/admin/overview'), analyticsRequest]);
+      if (request === viewLoad) {
+        state.admin = result;
+        state.analytics = analytics;
+      }
     } catch (error) {
       if (request === viewLoad) state.viewError = error.message;
     }
@@ -166,6 +170,7 @@ async function refresh() {
       state.data = null;
       state.grades = null;
       state.admin = null;
+    state.analytics = null;
       state.pass = null;
     } else {
       state.offline = true;
@@ -194,6 +199,7 @@ async function login(account, keepRoute = false) {
   state.bookingDay = null;
   state.pass = null;
   state.admin = null;
+  state.analytics = null;
   state.grades = null;
   delivered.clear();
   await refresh();
@@ -206,6 +212,7 @@ async function logout() {
   state.data = null;
   state.grades = null;
   state.admin = null;
+  state.analytics = null;
   state.pass = null;
   state.mobileMenu = false;
   history.replaceState(null, '', '/');
@@ -268,7 +275,14 @@ const commands = {
     document.querySelector('.today-card [aria-pressed="true"]')?.focus();
     return false;
   },
-  'map-route'() { state.routeMap = !state.routeMap; },
+  'map-route'() {
+    state.routeMap = !state.routeMap;
+    if (state.routeMap) track({ action: 'route', building: route().id ?? state.data.buildings[0]?.id });
+  },
+  async 'analytics-mode'(item) {
+    state.analyticsMode = item.dataset.value;
+    await loadView();
+  },
   'space-filter'(item) { state.spaceKind = item.dataset.id; state.space = null; },
   space(item) {
     state.space = item.dataset.id;
@@ -298,6 +312,7 @@ const commands = {
     const product = state.data.products.find(value => value.id === item.dataset.id);
     if (!product) return false;
     const key = crypto.randomUUID();
+    track({ action: 'checkout', product: product.id });
     openDialog('Демооплата', `<div class="service-summary"><strong>${esc(product.title)}</strong><strong>${money(product.price)}</strong></div><p>Учебная операция без списания денег. Выберите ответ платёжного партнёра.</p>
       <form id="dialog-form"><label class="field">Результат<select name="outcome"><option value="approved">Подтвердить оплату</option><option value="declined">Имитировать отказ</option></select></label>${button('Провести операцию', 'type="submit"')}</form>`,
       values => mutate('/payments', 'POST', { product: product.id, key, outcome: values.outcome }, result => result.status === 'approved' ? 'Демооплата подтверждена' : 'Оплата отклонена. Подробности доступны в поддержке.'));
@@ -318,6 +333,12 @@ const forms = {
     }
     for (const notice of state.data.notifications) delivered.add(notice.id);
     await mutate('/preferences', 'PATCH', prefs, 'Настройки сохранены');
+  },
+  async 'feedback-form'(values) {
+    const { recorded } = await api('/analytics/feedback', 'POST', {
+      nps: Number(values.nps), csat: Number(values.csat), ces: Number(values.ces),
+    });
+    showToast(recorded ? 'Оценка сохранена' : 'Новая оценка пока недоступна');
   },
   'directory-form': values => mutate('/directory', 'PATCH', { listed: values.listed === 'on' }, 'Настройка видимости сохранена'),
   async 'booking-form'(values) {
@@ -444,6 +465,17 @@ document.addEventListener('keydown', event => {
     commands.search();
   }
 });
+const trackedPages = new Set(['home', 'schedule', 'map', 'booking', 'events', 'grades', 'services']);
+function track(event) {
+  if (state.data && state.data.profile.role !== 'admin' && !state.offline) {
+    void api('/analytics/events', 'POST', event).catch(() => {});
+  }
+}
+function trackPage() {
+  const { page, id } = route();
+  if (trackedPages.has(page)) track({ action: 'view', page, id });
+}
+
 window.addEventListener('hashchange', () => {
   state.mobileMenu = false;
   state.routeMap = false;
@@ -451,6 +483,7 @@ window.addEventListener('hashchange', () => {
   render();
   document.querySelector('#main')?.focus({ preventScroll: true });
   window.scrollTo(0, 0);
+  trackPage();
   void loadView();
 });
 window.addEventListener('offline', () => { state.offline = true; render(); });
@@ -492,6 +525,7 @@ async function start() {
     }
   }
   render();
+  trackPage();
   void loadView();
   if ('serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(() => {});
   setInterval(notifyNew, 30000);
