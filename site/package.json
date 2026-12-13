@@ -11,6 +11,7 @@
     "dev": "node --watch --disable-warning=ExperimentalWarning server/index.js",
     "test": "node --disable-warning=ExperimentalWarning --test",
     "build": "node scripts/build.mjs",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "analytics:amplitude": "node --disable-warning=ExperimentalWarning scripts/export-amplitude.mjs"
   }
 }
