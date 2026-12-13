@@ -3,10 +3,15 @@ on:
   pull_request:
     branches: [main, develop, 'release/**']
   push:
-    branches: [main, develop, 'release/**']
+    branches: [main, develop, 'release/**', 'v*']
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   quality:
@@ -22,3 +27,53 @@ jobs:
         with:
           node-version: '22'
       - run: npm test
+      - run: npm run build
+      - name: Package tested build
+        run: |
+          tar -C dist -czf smartcampus.tar.gz .
+          shasum -a 256 smartcampus.tar.gz > smartcampus.tar.gz.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smartcampus-${{ github.run_id }}
+          path: |
+            site/smartcampus.tar.gz
+            site/smartcampus.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+  staging:
+    name: Deploy and smoke test
+    needs: quality
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: smartcampus-${{ github.run_id }}
+          path: ${{ runner.temp }}/release
+      - name: Deploy exact build to test server
+        run: |
+          cd "$RUNNER_TEMP/release"
+          shasum -a 256 -c smartcampus.tar.gz.sha256
+          mkdir staging
+          tar -xzf smartcampus.tar.gz -C staging
+          cd staging
+          node -e "require('node:assert/strict').equal(require('./build.json').commit, process.env.GITHUB_SHA)"
+          SMARTCAMPUS_HOST=127.0.0.1 SMARTCAMPUS_PORT=3180 node server/index.js > "$RUNNER_TEMP/staging.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          node "$GITHUB_WORKSPACE/site/scripts/smoke.mjs" http://127.0.0.1:3180/
+      - name: Upload test server log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: staging-log-${{ github.run_id }}
+          path: ${{ runner.temp }}/staging.log
+          if-no-files-found: ignore
+          retention-days: 14
