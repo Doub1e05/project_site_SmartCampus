@@ -3,7 +3,8 @@ on:
   pull_request:
     branches: [main, develop, 'release/**']
   push:
-    branches: [main, develop, 'release/**', 'v*']
+    branches: [main, develop, 'release/**']
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -77,3 +78,28 @@ jobs:
           path: ${{ runner.temp }}/staging.log
           if-no-files-found: ignore
           retention-days: 14
+
+  publish:
+    name: Publish verified release
+    needs: [quality, staging]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: smartcampus-${{ github.run_id }}
+          path: ${{ runner.temp }}/release
+      - name: Publish SHA-verified artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: ${{ runner.temp }}/release
+        run: |
+          shasum -a 256 -c smartcampus.tar.gz.sha256
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists. Artifacts remain immutable."
+          else
+            gh release create "$GITHUB_REF_NAME" smartcampus.tar.gz smartcampus.tar.gz.sha256 --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+          fi
